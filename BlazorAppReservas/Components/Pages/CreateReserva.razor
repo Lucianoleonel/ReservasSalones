@@ -1,0 +1,173 @@
+﻿@page "/crear-reserva"
+@using Reservas.Front.Models
+@inject HttpClient Http
+
+<h3>Crear Reserva</h3>
+
+<EditForm Model="reservaModel" OnValidSubmit="SubmitReserva">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label for="clientSelect" class="form-label">Cliente:</label>
+        <InputSelect id="clientSelect" @bind-Value="reservaModel.IdCliente" class="form-control">
+            <option value="0">Seleccione un cliente</option>
+            @foreach (var client in clientes)
+            {
+                <option value="@client.Id">@client.Nombre</option>
+            }
+        </InputSelect>
+    </div>
+
+    <div class="mb-3">
+        <label for="salonSelect" class="form-label">Salón:</label>
+        <InputSelect id="salonSelect" @bind-Value="reservaModel.SalonId" class="form-control">
+            <option value="0">Seleccione un salón</option>
+            @foreach (var salon in salones)
+            {
+                <option value="@salon.Id">@salon.Nombre</option>
+            }
+        </InputSelect>
+    </div>
+
+    <div class="mb-3">
+        <label for="fecha" class="form-label">Fecha:</label>
+        <InputDate id="fecha" @bind-Value="reservaModel.Fecha" class="form-control" />
+    </div>
+
+    <div class="mb-3">
+        <label for="horaInicio" class="form-label">Hora Inicio (hh:mm):</label>
+        <InputText id="horaInicio" @bind-Value="horaInicioStr" class="form-control" />
+    </div>
+
+    <div class="mb-3">
+        <label for="horaFin" class="form-label">Hora Fin (hh:mm):</label>
+        <InputText id="horaFin" @bind-Value="horaFinStr" class="form-control" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Crear Reserva</button>
+</EditForm>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <div class="alert alert-info mt-3">@message</div>
+}
+
+@code {
+    private ReservaCreateDto reservaModel = new()
+    {
+        Fecha = DateTime.Today,
+        HoraInicio = new TimeSpan(10, 0, 0),
+        HoraFin = new TimeSpan(11, 0, 0),
+        IdCliente = 0,
+        SalonId = 0,
+        NombreCliente = string.Empty
+    };
+
+    // Strings para capturar la hora (se convierten a TimeSpan)
+    private string horaInicioStr = "10:00";
+    private string horaFinStr = "11:00";
+
+    private string message = string.Empty;
+
+    #region Clases y modelos
+    // Clientes ficticios
+    private List<FictitiousClient> clientes = new()
+    {
+        new FictitiousClient { Id = 1, Nombre = "Cliente Uno" },
+        new FictitiousClient { Id = 2, Nombre = "Cliente Dos" },
+        new FictitiousClient { Id = 3, Nombre = "Cliente Tres" }
+    };
+
+    // Salones existentes (estos deberían coincidir con los que ya tienes en la base de datos)
+    private List<SimpleSalon> salones = new()
+    {
+        new SimpleSalon { Id = 1, Nombre = "Salón Azul" },
+        new SimpleSalon { Id = 2, Nombre = "Salón Verde" },
+        new SimpleSalon { Id = 3, Nombre = "Salón Rojo" }
+    };
+
+
+
+    #endregion
+
+    private async Task SubmitReserva()
+    {
+        // Validación de selección de cliente y salón
+        if (reservaModel.IdCliente == 0)
+        {
+            message = "Debe seleccionar un cliente.";
+            return;
+        }
+        if (reservaModel.SalonId == 0)
+        {
+            message = "Debe seleccionar un salón.";
+            return;
+        }
+
+        // Convertir los strings de hora a TimeSpan
+        if (TimeSpan.TryParse(horaInicioStr, out var tsInicio) && TimeSpan.TryParse(horaFinStr, out var tsFin))
+        {
+            reservaModel.HoraInicio = tsInicio;
+            reservaModel.HoraFin = tsFin;
+        }
+        else
+        {
+            message = "Formato de hora inválido";
+            return;
+        }
+
+        await CallHttp();
+
+        // Reinicia el formulario si es necesario.
+        reservaModel = new ReservaCreateDto
+        {
+            Fecha = DateTime.Today,
+            HoraInicio = new TimeSpan(10, 0, 0),
+            HoraFin = new TimeSpan(11, 0, 0),
+            IdCliente = 0,
+            SalonId = 0,
+            NombreCliente = string.Empty
+        };
+        horaInicioStr = "10:00";
+        horaFinStr = "11:00";
+    }
+
+    string url = "https://localhost:44338/";
+    string apiReserva = "api/Reserva";
+
+    async Task CallHttp()
+    {
+        try
+        {
+            var response = await Http.PostAsJsonAsync($"{url}{apiReserva}", reservaModel);
+
+            if (response.IsSuccessStatusCode && response.StatusCode == System.Net.HttpStatusCode.Created)
+            {
+                // Procesar el JSON de la reserva creada
+                var reservaCreada = await response.Content.ReadFromJsonAsync<ReservaCreateDto>();
+                message = $"Reserva creada exitosamente. ID: {reservaCreada?.Id}";
+            }
+            else if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                // Leer mensaje de error del body
+                var error = await response.Content.ReadAsStringAsync();
+                message = $"Error al crear la reserva: {error}";
+            }
+            else if (response.StatusCode == System.Net.HttpStatusCode.InternalServerError)
+            {
+                message = "Ocurrió un error inesperado en el servidor.";
+            }
+            else
+            {
+                message = $"Error inesperado: {response.StatusCode}";
+            }
+        }
+        catch (Exception ex)
+        {
+            message = $"Error de comunicación: {ex.Message}";
+        }
+    }
+
+
+}

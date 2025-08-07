@@ -1,0 +1,148 @@
+﻿@page "/reservas"
+@using Reservas.Front.Models
+@inject HttpClient Http
+
+<h3>Listado de Reservas</h3>
+
+<div class="mb-3">
+    <label for="fechaInput" class="form-label">Selecciona fecha:</label>
+    <InputDate @bind-Value="selectedDate" class="form-control" id="fechaInput" />
+    <button class="btn btn-primary mt-2" @onclick="CargarReservas">Cargar Reservas</button>
+</div>
+
+@if (isLoading)
+{
+    <p>Cargando...</p>
+}
+else if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else if (reservas is not null && reservas.Any())
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Salón</th>
+                <th>Fecha</th>
+                <th>Hora Inicio</th>
+                <th>Hora Fin</th>
+                <th>Cliente</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var reserva in reservas)
+            {
+                <tr>
+                    <td>@reserva.Id</td>
+                    <td>@reserva.SalonNombre (@reserva.SalonId)</td>
+                    <td>@reserva.Fecha.ToString("yyyy-MM-dd")</td>
+                    <td>@reserva.HoraInicio.ToString(@"hh\:mm")</td>
+                    <td>@reserva.HoraFin.ToString(@"hh\:mm")</td>
+                    <td>@reserva.NombreCliente</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else if (reservas is not null && !reservas.Any())
+{
+    <p>No se encontraron reservas para la fecha seleccionada.</p>
+}
+
+@code {
+    private DateTime selectedDate = DateTime.Today;
+    private List<ReservaDto>? reservas;
+    private string? errorMessage;
+    private bool isLoading = false;
+    string urlApi = "https://localhost:44338/";
+    string apiReserva = "api/Reserva";
+
+    private async Task CargarReservas()
+    {
+        errorMessage = null;
+        reservas = null;
+        isLoading = true;
+        try
+        {
+            // Se utiliza el formato "yyyy-MM-dd" para la URL – ajustar si fuese necesario.
+            string url = $"{urlApi}{apiReserva}/{selectedDate:yyyy-MM-dd}";
+            reservas = await Http.GetFromJsonAsync<List<ReservaDto>>(url);
+        }
+        catch (HttpRequestException ex)
+        {
+            errorMessage = $"Error al obtener las reservas: {ex.Message}";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error inesperado: {ex.Message}";
+        }
+        isLoading = false;
+    }
+
+}
+@* @page "/weather"
+
+<PageTitle>Weather</PageTitle>
+
+<h1>Weather</h1>
+
+<p>This component demonstrates showing data.</p>
+
+@if (forecasts == null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Temp. (C)</th>
+                <th>Temp. (F)</th>
+                <th>Summary</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var forecast in forecasts)
+            {
+                <tr>
+                    <td>@forecast.Date.ToShortDateString()</td>
+                    <td>@forecast.TemperatureC</td>
+                    <td>@forecast.TemperatureF</td>
+                    <td>@forecast.Summary</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private WeatherForecast[]? forecasts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Simulate asynchronous loading to demonstrate a loading indicator
+        await Task.Delay(500);
+
+        var startDate = DateOnly.FromDateTime(DateTime.Now);
+        var summaries = new[] { "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching" };
+        forecasts = Enumerable.Range(1, 5).Select(index => new WeatherForecast
+        {
+            Date = startDate.AddDays(index),
+            TemperatureC = Random.Shared.Next(-20, 55),
+            Summary = summaries[Random.Shared.Next(summaries.Length)]
+        }).ToArray();
+    }
+
+    private class WeatherForecast
+    {
+        public DateOnly Date { get; set; }
+        public int TemperatureC { get; set; }
+        public string? Summary { get; set; }
+        public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    }
+}
+ *@

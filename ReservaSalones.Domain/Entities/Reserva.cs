@@ -1,0 +1,13 @@
+namespace ReservaSalones.Domain.Entities;
+
+public class Reserva
+{
+    public int Id { get; set; }
+    public int SalonId { get; set; }
+    public Salon? Salon { get; set; }
+    public DateTime Fecha { get; set; }
+    public TimeSpan HoraInicio { get; set; }
+    public TimeSpan HoraFin { get; set; }
+    public int ClienteId { get; set; }
+    public Cliente Clientes { get; set; }
+}
